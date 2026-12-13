@@ -996,7 +996,7 @@ window.worldApp = {
 };
 
 // =========================================================
-// 7. 초기 월드 & 샘플 트리 메시지 태그 생성
+// 7. 초기 월드 & 인터랙티브 모바일 패널/회전 대응 이벤트
 // =========================================================
 window.worldApp.autoFillOrnaments();
 window.worldApp.buildSampleVillage();
@@ -1004,17 +1004,79 @@ window.worldApp.spawnNpc(-5.5, 6.0, "snowman");
 window.worldApp.spawnNpc(10.0, 4.5, "santa");
 window.worldApp.spawnNpc(6.8, 5.2, "rudolph");
 window.worldApp.spawnNpc(-4.0, -5.5, "villager");
-window.worldApp.addTreeMessageTag(0, 3.3, 2.15, "산타클로스", "메리 크리스마스! 트리에 걸린 메시지 카드를 클릭해 읽어보세요.");
+window.worldApp.addTreeMessageTag(0, 3.3, 2.15, "산타클로스", "메리 크리스마스! 트리에 걸린 메시지 카드를 터치해 읽어보세요.");
 
 document.getElementById("status").textContent = "산타 마을 준비 완료!";
 
-// 패널 접기/펼치기 (모바일에서 화면 넓게 보기)
 const uiPanel = document.getElementById("ui-panel");
 const panelToggleBtn = document.getElementById("btn-toggle-panel");
+const toggleLabel = document.getElementById("toggle-label");
+const activeToolBadge = document.getElementById("active-tool-badge");
+const sheetDragHandle = document.getElementById("sheet-drag-handle");
+
+function setPanelCollapsed(collapsed) {
+  uiPanel.classList.toggle("collapsed", collapsed);
+  panelToggleBtn.classList.toggle("is-collapsed", collapsed);
+  panelToggleBtn.setAttribute("aria-expanded", String(!collapsed));
+  toggleLabel.textContent = collapsed ? "메뉴 열기" : "메뉴 접기";
+}
+
 panelToggleBtn.onclick = () => {
-  const collapsed = uiPanel.classList.toggle("collapsed");
-  panelToggleBtn.textContent = collapsed ? "메뉴 열기" : "메뉴 접기";
+  setPanelCollapsed(!uiPanel.classList.contains("collapsed"));
 };
+
+// 모바일 세로 모드 바텀 시트 스와이프(드래그) & 탭 인터랙션
+let sheetStartY = 0;
+let sheetStartTime = 0;
+sheetDragHandle.addEventListener("pointerdown", e => {
+  e.stopPropagation();
+  sheetStartY = e.clientY;
+  sheetStartTime = Date.now();
+});
+sheetDragHandle.addEventListener("pointerup", e => {
+  e.stopPropagation();
+  const dy = e.clientY - sheetStartY;
+  const elapsed = Date.now() - sheetStartTime;
+  if (Math.abs(dy) < 10 && elapsed < 300) {
+    // 가볍게 탭하면 토글
+    setPanelCollapsed(!uiPanel.classList.contains("collapsed"));
+  } else if (dy > 28) {
+    // 아래로 스와이프하면 접기
+    setPanelCollapsed(true);
+  } else if (dy < -28) {
+    // 위로 스와이프하면 펼치기
+    setPanelCollapsed(false);
+  }
+});
+
+// 현재 선택된 도구 상태 뱃지 실시간 업데이트
+const TAB_NAMES = {
+  ornament: "장식",
+  message: "메시지",
+  village: "마을",
+  npc: "캐릭터",
+  photo: "액자"
+};
+const ITEM_NAMES = {
+  sphere: "방울 구슬", star: "별 장식", gift: "작은 선물", bell: "황금 종", candy: "캔디 케인", cube: "반짝 큐브",
+  wood: "통나무", brick: "붉은 벽돌", snow: "눈 블록", roof: "지붕", window: "창문",
+  fireplace: "벽난로", lamp: "가로등", giftbox: "대형 선물", stone: "돌길", fence: "울타리", bench: "벤치", erase: "철거",
+  snowman: "눈사람", santa: "산타", rudolph: "루돌프", villager: "주민", possess: "시점 빙의", erase_one: "개별 지우기",
+  hang: "트리에 달기", erase_tag: "태그 떼기"
+};
+
+function updateActiveBadge() {
+  const tab = window.worldApp.activeTab;
+  const tabLabel = TAB_NAMES[tab] || tab;
+  let subLabel = "";
+  if (tab === "ornament") subLabel = ITEM_NAMES[window.worldApp.selectedOrnShape];
+  else if (tab === "message") subLabel = ITEM_NAMES[window.worldApp.selectedMessageAction];
+  else if (tab === "village") subLabel = ITEM_NAMES[window.worldApp.selectedBlock];
+  else if (tab === "npc") subLabel = ITEM_NAMES[window.worldApp.selectedNpc];
+  else if (tab === "photo") subLabel = "사진 배치";
+
+  activeToolBadge.textContent = subLabel ? `${tabLabel} · ${subLabel}` : tabLabel;
+}
 
 document.getElementById("btn-exit-walk").onclick = () => window.worldApp.setCameraMode("free");
 document.getElementById("btn-close-reader").onclick = () => {
@@ -1022,7 +1084,13 @@ document.getElementById("btn-close-reader").onclick = () => {
 };
 
 document.querySelectorAll(".cam-btn").forEach(btn => {
-  btn.onclick = () => window.worldApp.setCameraMode(btn.dataset.cam);
+  btn.onclick = () => {
+    window.worldApp.setCameraMode(btn.dataset.cam);
+    // 1인칭/3인칭 산책 시작 시 모바일에서는 시야 확보를 위해 메뉴 자동 접기
+    if (btn.dataset.cam !== "free" && window.innerWidth <= 900) {
+      setPanelCollapsed(true);
+    }
+  };
 });
 
 document.getElementById("npc-select").onchange = e => {
@@ -1033,16 +1101,19 @@ document.getElementById("npc-select").onchange = e => {
   }
   const nextMode = window.worldApp.cameraMode === "free" ? "tps" : window.worldApp.cameraMode;
   window.worldApp.setCameraMode(nextMode, Number(val));
+  if (window.innerWidth <= 900) {
+    setPanelCollapsed(true);
+  }
 };
 
 document.getElementById("btn-theme-toggle").onclick = () => window.worldApp.toggleTheme();
 
 const modeHints = {
-  ornament: "<b>[장식 모드]</b> 트리를 클릭해 오너먼트를 달거나, 걸린 메시지 카드를 클릭해 읽어보세요.",
-  message: "<b>[메시지 모드]</b> 메시지를 적은 뒤 <b>중앙 트리를 클릭</b>하면 그 자리에 카드가 매달립니다.",
-  village: "<b>[마을 모드]</b> 바닥이나 블록 위를 클릭해 건물·창문·벽난로·돌길을 쌓으세요.",
-  npc: "<b>[캐릭터 모드]</b> 눈밭을 클릭해 소환하거나, <b>시점 빙의</b>로 캐릭터를 선택해 걸어보세요.",
-  photo: "<b>[액자 모드]</b> 사진을 고른 뒤 눈밭 원하는 곳을 클릭하면 3D 액자가 세워집니다."
+  ornament: "<b>[장식 모드]</b> 트리를 터치해 오너먼트를 달거나, 걸린 메시지 카드를 터치해 읽어보세요.",
+  message: "<b>[메시지 모드]</b> 메시지를 적은 뒤 <b>중앙 트리를 터치</b>하면 그 자리에 카드가 매달립니다.",
+  village: "<b>[마을 모드]</b> 바닥이나 블록 위를 터치해 건물·창문·벽난로·돌길을 쌓으세요.",
+  npc: "<b>[캐릭터 모드]</b> 눈밭을 터치해 소환하거나, <b>시점 빙의</b>로 캐릭터를 선택해 걸어보세요.",
+  photo: "<b>[액자 모드]</b> 사진을 고른 뒤 눈밭 원하는 곳을 터치하면 3D 액자가 세워집니다."
 };
 
 document.querySelectorAll(".tab-btn").forEach(btn => {
@@ -1054,6 +1125,7 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
     document.getElementById(`tab-${tab}`).classList.add("active");
     window.worldApp.activeTab = tab;
     document.getElementById("mode-hint").innerHTML = modeHints[tab];
+    updateActiveBadge();
   };
 });
 
@@ -1064,6 +1136,7 @@ function bindSelector(id, cb) {
       box.querySelectorAll(".item-btn").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
       cb(btn.dataset.val);
+      updateActiveBadge();
     };
   });
 }
@@ -1071,18 +1144,19 @@ bindSelector("ornament-shapes", val => (window.worldApp.selectedOrnShape = val))
 bindSelector("block-types", val => (window.worldApp.selectedBlock = val));
 bindSelector("npc-types", val => (window.worldApp.selectedNpc = val));
 
-// 메시지 모드 하위 버튼 (달기 vs 떼어내기)
 const hangBtn = document.getElementById("btn-msg-hang-mode");
 const eraseTagBtn = document.getElementById("btn-msg-erase-mode");
 hangBtn.onclick = () => {
   window.worldApp.selectedMessageAction = "hang";
   hangBtn.classList.add("active");
   eraseTagBtn.classList.remove("active");
+  updateActiveBadge();
 };
 eraseTagBtn.onclick = () => {
   window.worldApp.selectedMessageAction = "erase_tag";
   eraseTagBtn.classList.add("active");
   hangBtn.classList.remove("active");
+  updateActiveBadge();
 };
 
 document.getElementById("btn-clear-npcs").onclick = () => {
@@ -1131,7 +1205,7 @@ document.getElementById("photo-input").addEventListener("change", e => {
       document.getElementById("photo-file-name").textContent = file.name;
       document.getElementById("photo-preview-box").style.display = "flex";
       document.getElementById("photo-preview-status").textContent =
-        "사진 준비 완료! 눈밭 원하는 곳을 클릭하면 액자가 세워집니다.";
+        "사진 준비 완료! 눈밭 원하는 곳을 터치하면 액자가 세워집니다.";
     };
     img.src = ev.target.result;
   };
@@ -1147,6 +1221,17 @@ document.getElementById("btn-auto-orn").onclick = () => {
   window.worldApp.autoFillOrnaments();
   document.getElementById("status").textContent = "트리에 오너먼트를 가득 채웠습니다!";
 };
+
+// 화면 회전 및 리사이즈 대응
+function handleViewportResize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+window.addEventListener("resize", handleViewportResize);
+window.addEventListener("orientationchange", () => {
+  setTimeout(handleViewportResize, 120);
+});
 
 // =========================================================
 // 8. 3D 캔버스 클릭 판정 (트리에 걸린 메시지 태그 열람 포함)

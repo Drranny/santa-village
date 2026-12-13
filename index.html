@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>산타 마을 & 크리스마스 트리</title>
   <link rel="stylesheet" href="./style.css" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -12,17 +12,28 @@
 <body class="night-mode">
   <div id="canvas-container"></div>
 
-  <!-- 모바일 패널 접기/펼치기 버튼 -->
-  <button id="btn-toggle-panel" class="panel-toggle-btn" title="메뉴 접기/펼치기">메뉴 접기</button>
+  <!-- 상단 상태 및 인터랙티브 메뉴 토글 칩 -->
+  <div id="top-floating-bar">
+    <button id="btn-toggle-panel" class="panel-toggle-btn" aria-expanded="true">
+      <span class="toggle-icon" id="toggle-chevron">▼</span>
+      <span id="toggle-label">메뉴 접기</span>
+      <span class="active-badge" id="active-tool-badge">장식 · 방울 구슬</span>
+    </button>
+    <button id="btn-theme-toggle" class="theme-btn" title="낮/밤 전환">밤 모드</button>
+  </div>
 
-  <!-- 좌측 빌더 패널 -->
+  <!-- 반응형 빌더 패널 (데스크톱/가로: 좌측 사이드바, 모바일 세로: 하단 바텀 시트) -->
   <aside id="ui-panel">
+    <!-- 모바일 터치 스와이프 및 탭 핸들 -->
+    <div id="sheet-drag-handle" title="위아래로 드래그하거나 탭해서 접기/펼치기">
+      <div class="drag-pill"></div>
+    </div>
+
     <div class="panel-header">
       <div>
         <h1>산타 마을 & 크리스마스 트리</h1>
         <div id="status">산타 마을 로딩 중...</div>
       </div>
-      <button id="btn-theme-toggle" class="theme-btn" title="낮/밤 전환">밤 모드</button>
     </div>
 
     <!-- 시점 및 캐릭터 빙의 컨트롤 박스 -->
@@ -31,8 +42,8 @@
         <span class="cam-label">시점 모드</span>
         <div class="cam-mode-btns">
           <button class="cam-btn active" data-cam="free">자유 시점</button>
-          <button class="cam-btn" data-cam="tps">3인칭 (TPS)</button>
-          <button class="cam-btn" data-cam="fps">1인칭 (FPS)</button>
+          <button class="cam-btn" data-cam="tps">3인칭</button>
+          <button class="cam-btn" data-cam="fps">1인칭</button>
         </div>
       </div>
       <div class="cam-row" style="margin-top:6px;">
@@ -43,7 +54,7 @@
       </div>
     </div>
 
-    <!-- 5가지 모드 탭 (메시지 태그 탭 추가) -->
+    <!-- 5가지 모드 탭 -->
     <nav class="mode-tabs">
       <button class="tab-btn active" data-tab="ornament">장식</button>
       <button class="tab-btn" data-tab="message">메시지</button>
@@ -77,20 +88,20 @@
       <label class="input-label">보내는 사람 (최대 16자)</label>
       <input type="text" id="input-sender" maxlength="16" placeholder="예: 산타 빌더" />
       <label class="input-label">메시지 내용 (최대 160자)</label>
-      <textarea id="input-message" maxlength="160" placeholder="내용을 적은 뒤 중앙 트리의 원하는 위치를 클릭하면 메시지 태그가 매달립니다!"></textarea>
+      <textarea id="input-message" maxlength="160" placeholder="내용을 적은 뒤 중앙 트리를 터치하면 메시지 태그가 매달립니다!"></textarea>
 
       <div class="item-grid" style="grid-template-columns: 1fr 1fr; margin-top:4px;">
         <button class="item-btn active" id="btn-msg-hang-mode" data-val="hang">트리에 달기</button>
         <button class="item-btn danger" id="btn-msg-erase-mode" data-val="erase_tag">태그 떼어내기</button>
       </div>
-      <div class="sub-note" id="msg-mode-note">
-        위 내용을 입력한 뒤 <b>중앙 트리를 클릭</b>하면 그 자리에 메시지 카드가 걸립니다. 걸린 카드를 클릭하면 내용을 읽을 수 있습니다.
+      <div class="sub-note">
+        내용 입력 후 <b>중앙 트리를 터치</b>하면 카드가 걸립니다. 걸린 카드를 터치하면 내용을 읽을 수 있습니다.
       </div>
     </section>
 
     <!-- 3. 마을 건설 탭 -->
     <section class="tab-content" id="tab-village">
-      <div class="section-title">마을 블록 (바닥/블록 위 클릭 설치)</div>
+      <div class="section-title">마을 블록 (바닥/블록 위 터치 설치)</div>
       <div class="item-grid" id="block-types">
         <button class="item-btn active" data-val="wood">통나무</button>
         <button class="item-btn" data-val="brick">붉은 벽돌</button>
@@ -142,7 +153,7 @@
         <span id="photo-file-name"></span>
       </div>
       <div id="photo-preview-status" class="sub-note">
-        사진을 선택한 뒤 눈밭 원하는 위치를 클릭하면 사진 비율에 맞춘 3D 액자가 설치됩니다.
+        사진을 선택한 뒤 눈밭 원하는 위치를 터치하면 사진 비율에 맞춘 3D 액자가 설치됩니다.
       </div>
     </section>
 
@@ -153,14 +164,14 @@
     </div>
 
     <div class="hint" id="mode-hint">
-      <b>[장식 모드]</b> 트리를 클릭해 장식을 달거나, 걸린 메시지 태그를 클릭해 읽어보세요.
+      <b>[장식 모드]</b> 트리를 터치해 장식을 달거나, 걸린 메시지 태그를 터치해 읽어보세요.
     </div>
   </aside>
 
-  <!-- 상단 중앙 1인칭/3인칭 HUD -->
+  <!-- 상단 우측 1인칭/3인칭 HUD -->
   <div id="walk-hud" style="display:none;">
     <span id="hud-char-name">산타클로스 (3인칭)</span>
-    <button id="btn-exit-walk" class="hud-exit-btn">자유 시점 복귀</button>
+    <button id="btn-exit-walk" class="hud-exit-btn">자유 시점</button>
   </div>
 
   <!-- 하단 모바일/클릭 가상 방향키 컨트롤러 (1인칭/3인칭 모드 시 표시) -->

@@ -24,51 +24,108 @@ body.day-mode {
 
 #canvas-container {
   width: 100vw;
-  height: 100vh;
+  height: 100dvh;
 }
 
-/* 모바일용 패널 접기/펼치기 버튼 */
-.panel-toggle-btn {
-  position: absolute;
-  top: 14px;
-  left: 14px;
-  z-index: 20;
-  padding: 7px 12px;
+/* 상단 인터랙티브 플로팅 컨트롤 바 */
+#top-floating-bar {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  z-index: 25;
+  pointer-events: none;
+}
+
+.panel-toggle-btn,
+.theme-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: rgba(15, 23, 42, 0.88);
   color: #f8fafc;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
 }
 
-/* 좌측 컨트롤 패널 */
+.panel-toggle-btn:active,
+.theme-btn:active {
+  transform: scale(0.95);
+}
+
+.toggle-icon {
+  display: inline-block;
+  font-size: 10px;
+  color: #38bdf8;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.panel-toggle-btn.is-collapsed .toggle-icon {
+  transform: rotate(-90deg);
+}
+
+.active-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.2);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+  font-size: 10.5px;
+  font-weight: 700;
+  max-width: 145px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.theme-btn {
+  border-color: rgba(250, 204, 21, 0.45);
+  color: #fef08a;
+  flex-shrink: 0;
+}
+
+/* 기본 데스크톱 & 태블릿 좌측 패널 */
 #ui-panel {
-  position: absolute;
-  top: 52px;
-  left: 14px;
+  position: fixed;
+  top: calc(max(12px, env(safe-area-inset-top)) + 44px);
+  left: max(12px, env(safe-area-inset-left));
   width: 336px;
-  max-width: calc(100vw - 28px);
-  max-height: calc(100vh - 68px);
+  max-height: calc(100dvh - 68px);
   overflow-y: auto;
   overflow-x: hidden;
-  background: rgba(15, 23, 42, 0.86);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 18px;
-  padding: 15px;
+  padding: 14px 15px 16px;
   box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55);
-  z-index: 10;
-  transition: transform 0.25s ease, opacity 0.25s ease;
+  z-index: 20;
+  touch-action: pan-y;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
 }
 
 #ui-panel.collapsed {
-  transform: translateX(-110%);
+  transform: translateX(calc(-100% - 24px));
   opacity: 0;
   pointer-events: none;
+}
+
+#sheet-drag-handle {
+  display: none;
 }
 
 #ui-panel::-webkit-scrollbar {
@@ -80,10 +137,6 @@ body.day-mode {
 }
 
 .panel-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
   margin-bottom: 10px;
 }
 
@@ -101,18 +154,6 @@ h1 {
   color: #7dd3fc;
   min-height: 15px;
   line-height: 1.35;
-}
-
-.theme-btn {
-  flex-shrink: 0;
-  padding: 5px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(250, 204, 21, 0.45);
-  background: rgba(30, 41, 59, 0.9);
-  color: #fef08a;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
 }
 
 /* 시점 전환 & 캐릭터 빙의 박스 */
@@ -144,12 +185,12 @@ h1 {
 }
 
 .cam-btn {
-  padding: 5px 7px;
+  padding: 5px 8px;
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(30, 41, 59, 0.85);
   color: #cbd5e1;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -174,7 +215,7 @@ h1 {
 .mode-tabs {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 3px;
+  gap: 4px;
   background: rgba(2, 6, 23, 0.65);
   padding: 4px;
   border-radius: 12px;
@@ -182,12 +223,12 @@ h1 {
 }
 
 .tab-btn {
-  padding: 6px 2px;
+  padding: 7px 2px;
   border: none;
   border-radius: 8px;
   background: transparent;
   color: #94a3b8;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -218,12 +259,12 @@ h1 {
 }
 
 .item-btn {
-  padding: 8px 4px;
+  padding: 9px 4px;
   border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(30, 41, 59, 0.78);
   color: #e2e8f0;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
   text-align: center;
@@ -245,13 +286,13 @@ h1 {
 
 .color-row {
   display: flex;
-  gap: 7px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 .color-btn {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   border: 2px solid rgba(255, 255, 255, 0.2);
   cursor: pointer;
@@ -277,14 +318,14 @@ textarea {
   border-radius: 9px;
   padding: 8px 10px;
   color: #f8fafc;
-  font-size: 12.5px;
+  font-size: 13px;
   font-family: inherit;
   margin-bottom: 8px;
   user-select: text;
 }
 
 textarea {
-  height: 68px;
+  height: 64px;
   resize: none;
 }
 
@@ -299,7 +340,7 @@ textarea {
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: 70px;
+  min-height: 68px;
   padding: 10px;
   border: 1.5px dashed rgba(250, 204, 21, 0.55);
   border-radius: 12px;
@@ -359,7 +400,7 @@ textarea {
 
 button.action-btn {
   width: 100%;
-  padding: 9px 11px;
+  padding: 10px 11px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   font-size: 12px;
@@ -393,22 +434,22 @@ button:disabled {
 
 /* 상단 보행 HUD */
 #walk-hud {
-  position: absolute;
-  top: 14px;
-  right: 14px;
+  position: fixed;
+  top: calc(max(12px, env(safe-area-inset-top)) + 44px);
+  right: max(12px, env(safe-area-inset-right));
   background: rgba(15, 23, 42, 0.88);
   backdrop-filter: blur(12px);
   border: 1px solid rgba(56, 189, 248, 0.45);
   border-radius: 999px;
-  padding: 7px 14px;
+  padding: 6px 12px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  z-index: 20;
+  gap: 8px;
+  z-index: 24;
 }
 
 #hud-char-name {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
   color: #fde047;
 }
@@ -419,7 +460,7 @@ button:disabled {
   border: none;
   background: #dc2626;
   color: #fff;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -427,23 +468,23 @@ button:disabled {
 /* 하단 모바일/클릭 가상 방향키 컨트롤러 */
 #touch-controls {
   position: fixed;
-  bottom: 22px;
+  bottom: max(18px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   width: min(94vw, 460px);
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  z-index: 25;
+  z-index: 26;
   pointer-events: none;
 }
 
 .dpad-group,
 .turn-group {
   pointer-events: auto;
-  background: rgba(15, 23, 42, 0.72);
+  background: rgba(15, 23, 42, 0.74);
   backdrop-filter: blur(12px);
-  padding: 10px;
+  padding: 9px;
   border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
@@ -483,9 +524,9 @@ button:disabled {
 }
 
 .ctrl-pad-btn.turn {
-  width: 72px;
+  width: 70px;
   height: 48px;
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .ctrl-pad-btn:active,
@@ -493,6 +534,101 @@ button:disabled {
   background: #0284c7;
   border-color: #38bdf8;
   transform: scale(0.94);
+}
+
+/* =========================================================
+   모바일 세로 모드 (Portrait): 하단 바텀 시트(Bottom Sheet)
+   ========================================================= */
+@media (max-width: 767px) and (orientation: portrait) {
+  #ui-panel {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-height: 54dvh;
+    border-radius: 22px 22px 0 0;
+    border-bottom: none;
+    padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
+    transform: translateY(0);
+  }
+
+  #ui-panel.collapsed {
+    transform: translateY(calc(100% - 34px));
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  #sheet-drag-handle {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    height: 26px;
+    cursor: grab;
+    margin-bottom: 4px;
+  }
+
+  .drag-pill {
+    width: 44px;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.38);
+  }
+
+  .panel-toggle-btn.is-collapsed .toggle-icon {
+    transform: rotate(180deg);
+  }
+
+  /* 1인칭/3인칭 보행 모드 시 방향키를 시트 위에 배치 */
+  #touch-controls {
+    bottom: max(46px, calc(env(safe-area-inset-bottom) + 42px));
+    width: 94vw;
+  }
+}
+
+/* =========================================================
+   모바일 가로 모드 (Landscape): 컴팩트 좌측 패널 & 게임패드 양끝 배치
+   ========================================================= */
+@media (max-height: 540px) and (orientation: landscape) {
+  #ui-panel {
+    top: calc(max(8px, env(safe-area-inset-top)) + 40px);
+    left: max(10px, env(safe-area-inset-left));
+    width: 280px;
+    max-height: calc(100dvh - 50px);
+    padding: 10px 12px;
+    border-radius: 14px;
+  }
+
+  #ui-panel.collapsed {
+    transform: translateX(calc(-100% - 20px));
+  }
+
+  h1 {
+    font-size: 13.5px;
+  }
+
+  .item-btn {
+    padding: 7px 3px;
+    font-size: 11px;
+  }
+
+  #touch-controls {
+    width: calc(100vw - 28px);
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+
+  .ctrl-pad-btn {
+    width: 42px;
+    height: 42px;
+    font-size: 14px;
+  }
+
+  .ctrl-pad-btn.turn {
+    width: 62px;
+    height: 42px;
+    font-size: 11px;
+  }
 }
 
 /* 트리에 걸린 메시지 읽기 모달 */
