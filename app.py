@@ -1,5 +1,6 @@
 import base64
 import json
+import math
 import re
 import zlib
 from js import window, worldApp, worldState
@@ -14,8 +15,26 @@ BLOCKS = [
 NPCS = ["snowman", "santa", "rudolph", "villager"]
 
 
+def get_default_ornaments():
+    """world.js의 autoFillOrnaments()와 동일한 초기 오너먼트 목록"""
+    palette = ["#ef4444", "#facc15", "#38bdf8", "#f472b6", "#ffffff"]
+    shapes = ["sphere", "star", "gift", "bell", "candy"]
+    count = 44
+    res = []
+    for i in range(count):
+        t = i / count
+        y = 1.3 + t * 5.2
+        radius = 2.75 * (1.0 - t * 0.85)
+        angle = i * 2.39996
+        x = round(math.cos(angle) * radius, 2)
+        y = round(y, 2)
+        z = round(math.sin(angle) * radius, 2)
+        res.append([x, y, z, palette[i % len(palette)], shapes[i % len(shapes)]])
+    return res
+
+
 def get_default_village_blocks():
-    """world.js의 buildSampleVillage()와 동일한 초기 블록 맵 반환"""
+    """world.js의 buildSampleVillage()와 동일한 초기 블록 맵"""
     b = {}
     for x in range(7, 14):
         for z in range(-7, 0):
@@ -71,39 +90,50 @@ def decode_color(val):
 
 
 def encode_world_url():
-    # 1. 현재 블록과 기본 샘플 오두막의 차이(Diff)만 계산
+    # 1. 마을 블록 Diff
     default_blocks = get_default_village_blocks()
     current_blocks = {
         str(entry[0]): str(entry[1])
         for entry in list(worldState.blocks.entries())[:600]
     }
-
     added_blocks = []
     for k, btype in current_blocks.items():
         if default_blocks.get(k) != btype and btype in BLOCKS:
             cx, cy, cz = [int(v) for v in k.split(",")]
             added_blocks.append([cx, cy, cz, BLOCKS.index(btype)])
 
-    removed_blocks = []
-    for k in default_blocks:
-        if k not in current_blocks:
-            cx, cy, cz = [int(v) for v in k.split(",")]
-            removed_blocks.append([cx, cy, cz])
+    removed_blocks = [
+        [int(v) for v in k.split(",")]
+        for k in default_blocks
+        if k not in current_blocks
+    ]
 
-    # 2. 오너먼트 경량 배열
-    orn_list = [
+    # 2. 오너먼트 Diff (초기 44개가 앞부분에 그대로 있으면 생략하고 추가분만 저장)
+    current_orns = [
         [
             round(float(item.x), 2),
             round(float(item.y), 2),
             round(float(item.z), 2),
-            encode_color(item.c),
-            SHAPES.index(str(item.s)) if str(item.s) in SHAPES else 0,
+            str(item.c).lower(),
+            str(item.s),
         ]
         for item in list(worldState.ornaments)[:250]
     ]
+    default_orns = get_default_ornaments()
+    has_default_orns = 1 if current_orns[:len(default_orns)] == default_orns else 0
+    target_orns = current_orns[len(default_orns):] if has_default_orns else current_orns
 
-    # 3. 트리에 매달린 메시지 태그
-    tag_list = [
+    orn_list = [
+        [
+            o[0], o[1], o[2],
+            encode_color(o[3]),
+            SHAPES.index(o[4]) if o[4] in SHAPES else 0,
+        ]
+        for o in target_orns
+    ]
+
+    # 3. 메시지 태그 (초기 샘플 태그가 1번에 그대로 있으면 생략)
+    current_tags = [
         [
             round(float(t.x), 2),
             round(float(t.y), 2),
@@ -113,9 +143,12 @@ def encode_world_url():
         ]
         for t in list(worldState.tags)[:40]
     ]
+    default_tag = [0.0, 3.3, 2.15, "산타클로스", "메리 크리스마스! 트리에 걸린 메시지 카드를 클릭해 읽어보세요."]
+    has_default_tag = 1 if (len(current_tags) > 0 and current_tags[0] == default_tag) else 0
+    tag_list = current_tags[1:] if has_default_tag else current_tags
 
-    # 4. 캐릭터 위치 및 타입
-    npc_list = [
+    # 4. 캐릭터 Diff (초기 4명이 그대로 있고 추가/삭제가 없으면 생략)
+    current_npcs = [
         [
             round(float(n.x), 1),
             round(float(n.z), 1),
@@ -123,14 +156,18 @@ def encode_world_url():
         ]
         for n in list(worldState.npcs)[:40]
     ]
+    default_npcs = [[-5.5, 6.0, 0], [10.0, 4.5, 1], [6.8, 5.2, 2], [-4.0, -5.5, 3]]
+    npc_payload = 1 if current_npcs == default_npcs else current_npcs
 
     payload = [
         str(worldApp.treeColor),
+        has_default_orns,
         orn_list,
+        has_default_tag,
         tag_list,
         added_blocks,
         removed_blocks,
-        npc_list,
+        npc_payload,
     ]
     raw = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     compressed = zlib.compress(raw, level=9)
@@ -143,7 +180,7 @@ def restore_if_url_has_data():
     search = str(window.location.search)
     key = "d=" if "d=" in search else ("data=" if "data=" in search else None)
     if not key:
-        return "산타 마을 준비 완료! (공유 링크 활성)"
+        return "산타 마을 준비 완료! (초경량 공유 링크 활성)"
 
     try:
         token = search.split(key)[1].split("&")[0]
@@ -151,14 +188,24 @@ def restore_if_url_has_data():
         raw = zlib.decompress(base64.urlsafe_b64decode(token + padding))
         payload = json.loads(raw.decode("utf-8"))
 
-        # 신규 Diff 배열 포맷 (길이 6)
-        if isinstance(payload, list) and len(payload) == 6:
-            tc, orn_list, tag_list, added_blocks, removed_blocks, npc_list = payload
+        if isinstance(payload, list) and len(payload) == 8:
+            (
+                tc,
+                has_default_orns,
+                orn_list,
+                has_default_tag,
+                tag_list,
+                added_blocks,
+                removed_blocks,
+                npc_payload,
+            ) = payload
 
             if HEX_RE.match(str(tc)):
                 worldApp.setTreeColor(tc)
 
             worldApp.clearOrnaments()
+            if has_default_orns == 1:
+                worldApp.autoFillOrnaments()
             for o in orn_list[:250]:
                 if len(o) == 5 and 0 <= o[4] < len(SHAPES):
                     color = decode_color(o[3])
@@ -166,11 +213,14 @@ def restore_if_url_has_data():
                         worldApp.addOrnament(o[0], o[1], o[2], color, SHAPES[o[4]])
 
             worldApp.clearTreeMessageTags()
+            if has_default_tag == 1:
+                worldApp.addTreeMessageTag(
+                    0, 3.3, 2.15, "산타클로스", "메리 크리스마스! 트리에 걸린 메시지 카드를 클릭해 읽어보세요."
+                )
             for tg in tag_list[:40]:
                 if len(tg) == 5:
                     worldApp.addTreeMessageTag(tg[0], tg[1], tg[2], tg[3], tg[4])
 
-            # 기본 오두막을 먼저 세운 뒤 삭제된 블록을 제거하고 추가된 블록을 배치
             worldApp.buildSampleVillage()
             for rb in removed_blocks[:600]:
                 if len(rb) == 3:
@@ -180,10 +230,11 @@ def restore_if_url_has_data():
                     worldApp.removeBlock(ab[0], ab[1], ab[2])
                     worldApp.placeBlock(ab[0], ab[1], ab[2], BLOCKS[ab[3]])
 
-            worldApp.clearNpcs()
-            for n in npc_list[:40]:
-                if len(n) == 3 and 0 <= n[2] < len(NPCS):
-                    worldApp.spawnNpc(n[0], n[1], NPCS[n[2]])
+            if npc_payload != 1 and isinstance(npc_payload, list):
+                worldApp.clearNpcs()
+                for n in npc_payload[:40]:
+                    if len(n) == 3 and 0 <= n[2] < len(NPCS):
+                        worldApp.spawnNpc(n[0], n[1], NPCS[n[2]])
 
             return "공유된 산타 마을과 트리를 복원했습니다!"
     except Exception:
