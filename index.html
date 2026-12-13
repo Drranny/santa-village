@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>산타 마을 & 크리스마스 트리</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.27.0/full/pyodide.js"></script>
+</head>
+<body class="night-mode">
+  <div id="canvas-container"></div>
+
+  <!-- 모바일 패널 접기/펼치기 버튼 -->
+  <button id="btn-toggle-panel" class="panel-toggle-btn" title="메뉴 접기/펼치기">메뉴 접기</button>
+
+  <!-- 좌측 빌더 패널 -->
+  <aside id="ui-panel">
+    <div class="panel-header">
+      <div>
+        <h1>산타 마을 & 크리스마스 트리</h1>
+        <div id="status">산타 마을 로딩 중...</div>
+      </div>
+      <button id="btn-theme-toggle" class="theme-btn" title="낮/밤 전환">밤 모드</button>
+    </div>
+
+    <!-- 시점 및 캐릭터 빙의 컨트롤 박스 -->
+    <div class="camera-control-box">
+      <div class="cam-row">
+        <span class="cam-label">시점 모드</span>
+        <div class="cam-mode-btns">
+          <button class="cam-btn active" data-cam="free">자유 시점</button>
+          <button class="cam-btn" data-cam="tps">3인칭 (TPS)</button>
+          <button class="cam-btn" data-cam="fps">1인칭 (FPS)</button>
+        </div>
+      </div>
+      <div class="cam-row" style="margin-top:6px;">
+        <span class="cam-label">조종 캐릭터</span>
+        <select id="npc-select" class="npc-dropdown">
+          <option value="">소환된 캐릭터 선택...</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- 5가지 모드 탭 (메시지 태그 탭 추가) -->
+    <nav class="mode-tabs">
+      <button class="tab-btn active" data-tab="ornament">장식</button>
+      <button class="tab-btn" data-tab="message">메시지</button>
+      <button class="tab-btn" data-tab="village">마을</button>
+      <button class="tab-btn" data-tab="npc">캐릭터</button>
+      <button class="tab-btn" data-tab="photo">액자</button>
+    </nav>
+
+    <!-- 1. 오너먼트 탭 -->
+    <section class="tab-content active" id="tab-ornament">
+      <div class="section-title">오너먼트 모양</div>
+      <div class="item-grid" id="ornament-shapes">
+        <button class="item-btn active" data-val="sphere">방울 구슬</button>
+        <button class="item-btn" data-val="star">별 장식</button>
+        <button class="item-btn" data-val="gift">작은 선물</button>
+        <button class="item-btn" data-val="bell">황금 종</button>
+        <button class="item-btn" data-val="candy">캔디 케인</button>
+        <button class="item-btn" data-val="cube">반짝 큐브</button>
+      </div>
+
+      <div class="section-title">오너먼트 색상</div>
+      <div class="color-row" id="ornament-colors"></div>
+
+      <div class="section-title">트리 잎 색상</div>
+      <div class="color-row" id="tree-colors"></div>
+    </section>
+
+    <!-- 2. 트리 메시지 태그 탭 -->
+    <section class="tab-content" id="tab-message">
+      <div class="section-title">트리에 매달 메시지 작성</div>
+      <label class="input-label">보내는 사람 (최대 16자)</label>
+      <input type="text" id="input-sender" maxlength="16" placeholder="예: 산타 빌더" />
+      <label class="input-label">메시지 내용 (최대 160자)</label>
+      <textarea id="input-message" maxlength="160" placeholder="내용을 적은 뒤 중앙 트리의 원하는 위치를 클릭하면 메시지 태그가 매달립니다!"></textarea>
+
+      <div class="item-grid" style="grid-template-columns: 1fr 1fr; margin-top:4px;">
+        <button class="item-btn active" id="btn-msg-hang-mode" data-val="hang">트리에 달기</button>
+        <button class="item-btn danger" id="btn-msg-erase-mode" data-val="erase_tag">태그 떼어내기</button>
+      </div>
+      <div class="sub-note" id="msg-mode-note">
+        위 내용을 입력한 뒤 <b>중앙 트리를 클릭</b>하면 그 자리에 메시지 카드가 걸립니다. 걸린 카드를 클릭하면 내용을 읽을 수 있습니다.
+      </div>
+    </section>
+
+    <!-- 3. 마을 건설 탭 -->
+    <section class="tab-content" id="tab-village">
+      <div class="section-title">마을 블록 (바닥/블록 위 클릭 설치)</div>
+      <div class="item-grid" id="block-types">
+        <button class="item-btn active" data-val="wood">통나무</button>
+        <button class="item-btn" data-val="brick">붉은 벽돌</button>
+        <button class="item-btn" data-val="snow">눈 블록</button>
+        <button class="item-btn" data-val="roof">지붕</button>
+        <button class="item-btn" data-val="window">따뜻한 창문</button>
+        <button class="item-btn" data-val="fireplace">벽난로</button>
+        <button class="item-btn" data-val="lamp">가로등</button>
+        <button class="item-btn" data-val="giftbox">대형 선물</button>
+        <button class="item-btn" data-val="stone">돌길</button>
+        <button class="item-btn" data-val="fence">울타리</button>
+        <button class="item-btn" data-val="bench">벤치</button>
+        <button class="item-btn danger" data-val="erase">블록 철거</button>
+      </div>
+      <div class="btn-group">
+        <button class="action-btn" id="btn-preset-village">샘플 산타 오두막 다시 짓기</button>
+      </div>
+    </section>
+
+    <!-- 4. 캐릭터 탭 -->
+    <section class="tab-content" id="tab-npc">
+      <div class="section-title">마을 주민 소환 및 시점 선택</div>
+      <div class="item-grid" id="npc-types">
+        <button class="item-btn active" data-val="snowman">눈사람</button>
+        <button class="item-btn" data-val="santa">산타클로스</button>
+        <button class="item-btn" data-val="rudolph">루돌프</button>
+        <button class="item-btn" data-val="villager">마을 주민</button>
+        <button class="item-btn" data-val="possess">시점 빙의</button>
+        <button class="item-btn danger" data-val="erase_one">개별 지우기</button>
+      </div>
+      <div class="btn-group">
+        <button class="action-btn" id="btn-clear-npcs">캐릭터 전체 비우기</button>
+      </div>
+      <div class="sub-note">
+        • 체격이 큰 <b>눈사람</b>은 좁은 오두막 문에 걸려 들어갈 수 없고, 아담한 <b>산타·루돌프·마을 주민</b>은 집 안까지 들어갈 수 있습니다.
+      </div>
+    </section>
+
+    <!-- 5. 사용자 사진 액자 탭 -->
+    <section class="tab-content" id="tab-photo">
+      <div class="section-title">내 사진으로 3D 액자 세우기</div>
+      <label class="file-upload-box" for="photo-input">
+        <span class="upload-title">사진 파일 선택 (JPG / PNG / WEBP)</span>
+        <span class="upload-desc">외부 서버 전송 없이 내 브라우저에서만 처리됩니다</span>
+      </label>
+      <input type="file" id="photo-input" accept="image/*" />
+      <div id="photo-preview-box" style="display:none;">
+        <img id="photo-thumb" alt="미리보기" />
+        <span id="photo-file-name"></span>
+      </div>
+      <div id="photo-preview-status" class="sub-note">
+        사진을 선택한 뒤 눈밭 원하는 위치를 클릭하면 사진 비율에 맞춘 3D 액자가 설치됩니다.
+      </div>
+    </section>
+
+    <!-- 공통 하단 액션 버튼 -->
+    <div class="btn-group">
+      <button class="action-btn primary" id="btn-auto-orn">트리 장식 자동 배치</button>
+      <button class="action-btn share" id="btn-share" disabled>마을 + 트리 공유 링크 복사</button>
+    </div>
+
+    <div class="hint" id="mode-hint">
+      <b>[장식 모드]</b> 트리를 클릭해 장식을 달거나, 걸린 메시지 태그를 클릭해 읽어보세요.
+    </div>
+  </aside>
+
+  <!-- 상단 중앙 1인칭/3인칭 HUD -->
+  <div id="walk-hud" style="display:none;">
+    <span id="hud-char-name">산타클로스 (3인칭)</span>
+    <button id="btn-exit-walk" class="hud-exit-btn">자유 시점 복귀</button>
+  </div>
+
+  <!-- 하단 모바일/클릭 가상 방향키 컨트롤러 (1인칭/3인칭 모드 시 표시) -->
+  <div id="touch-controls" style="display:none;">
+    <div class="dpad-group">
+      <button class="ctrl-pad-btn up" data-key="KeyW" aria-label="앞으로">▲</button>
+      <div class="dpad-middle">
+        <button class="ctrl-pad-btn left" data-key="KeyA" aria-label="왼쪽 이동">◀</button>
+        <button class="ctrl-pad-btn down" data-key="KeyS" aria-label="뒤로">▼</button>
+        <button class="ctrl-pad-btn right" data-key="KeyD" aria-label="오른쪽 이동">▶</button>
+      </div>
+    </div>
+    <div class="turn-group">
+      <button class="ctrl-pad-btn turn" data-key="KeyQ" aria-label="왼쪽 회전">↺ 좌회전</button>
+      <button class="ctrl-pad-btn turn" data-key="KeyE" aria-label="오른쪽 회전">우회전 ↻</button>
+    </div>
+  </div>
+
+  <!-- 트리에 걸린 메시지 태그 클릭 시 열리는 읽기 팝업 -->
+  <div id="tag-reader-modal">
+    <div class="tag-paper">
+      <div class="tag-ribbon">CHRISTMAS TREE WISH TAG</div>
+      <div id="reader-body"></div>
+      <div id="reader-sender"></div>
+      <button id="btn-close-reader" class="action-btn primary" style="margin-top:12px;">닫기</button>
+    </div>
+  </div>
+
+  <script src="./world.js"></script>
+</body>
+</html>
